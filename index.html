@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>.env Diff — Environment Variable Comparison</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f1117;--surface:#181a24;--border:#282c3a;
+  --text:#e2e4ed;--muted:#8b8fa3;
+  --red:#f44;--red-bg:rgba(255,68,68,.08);
+  --orange:#f90;--orange-bg:rgba(255,153,0,.08);
+  --green:#3c6;--green-bg:rgba(51,204,102,.08);
+  --accent:#6c8cff;--accent-hover:#8fa8ff;
+  --radius:8px;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;min-height:100vh}
+button{cursor:pointer;font:inherit;border:none;background:none;color:inherit}
+
+/* Header */
+.header{padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.header h1{font-size:1.25rem;font-weight:600;letter-spacing:-.02em}
+.header h1 span{color:var(--accent)}
+.header-actions{display:flex;gap:8px}
+.btn{padding:7px 14px;border-radius:var(--radius);font-size:.8125rem;font-weight:500;transition:all .15s}
+.btn-ghost{border:1px solid var(--border);color:var(--muted)}
+.btn-ghost:hover{border-color:var(--accent);color:var(--text)}
+.btn-accent{background:var(--accent);color:#fff}
+.btn-accent:hover{background:var(--accent-hover)}
+
+/* Main layout */
+.main{display:flex;flex-direction:column;padding:20px 24px;gap:20px}
+.editors{display:grid;grid-template-columns:1fr auto 1fr;gap:0;align-items:stretch}
+.editor-panel{display:flex;flex-direction:column;gap:8px}
+.editor-label{display:flex;align-items:center;gap:8px}
+.editor-label input{background:transparent;border:1px solid var(--border);border-radius:var(--radius);padding:5px 10px;color:var(--text);font-size:.8125rem;width:160px}
+.editor-label input:focus{outline:none;border-color:var(--accent)}
+.editor-label .key-count{font-size:.75rem;color:var(--muted)}
+textarea{width:100%;height:340px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;color:var(--text);font-family:'SF Mono',Menlo,Monaco,'Cascadia Code',monospace;font-size:.8125rem;line-height:1.6;resize:vertical;tab-size:2}
+textarea:focus{outline:none;border-color:var(--accent)}
+textarea::placeholder{color:var(--muted)}
+
+/* Swap column */
+.swap-col{display:flex;align-items:center;justify-content:center;padding:0 8px}
+.swap-btn{width:36px;height:36px;border-radius:50%;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;transition:all .15s;margin-top:28px}
+.swap-btn:hover{border-color:var(--accent);background:rgba(108,140,255,.1)}
+.swap-btn svg{width:18px;height:18px;color:var(--muted)}
+.swap-btn:hover svg{color:var(--accent)}
+
+/* Stats bar */
+.stats-bar{display:flex;gap:16px;flex-wrap:wrap;padding:12px 16px;background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);font-size:.8125rem}
+.stat{display:flex;align-items:center;gap:6px}
+.stat .dot{width:8px;height:8px;border-radius:50%}
+.stat .dot.red{background:var(--red)}.stat .dot.orange{background:var(--orange)}.stat .dot.green{background:var(--green)}.stat .dot.blue{background:var(--accent)}
+
+/* Filters */
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.filter-btn{padding:5px 12px;border-radius:20px;font-size:.75rem;font-weight:500;border:1px solid var(--border);color:var(--muted);transition:all .15s}
+.filter-btn:hover{border-color:var(--accent);color:var(--text)}
+.filter-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* Results */
+.results{display:flex;flex-direction:column;gap:16px}
+.result-section{border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.result-header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--surface);border-bottom:1px solid var(--border);font-size:.8125rem;font-weight:600}
+.result-header .badge{font-size:.75rem;font-weight:500;padding:2px 8px;border-radius:10px;margin-left:8px}
+.badge-red{background:var(--red-bg);color:var(--red)}
+.badge-orange{background:var(--orange-bg);color:var(--orange)}
+.badge-green{background:var(--green-bg);color:var(--green)}
+.copy-all-btn{font-size:.75rem;color:var(--muted);display:flex;align-items:center;gap:4px;padding:3px 8px;border-radius:4px;transition:all .15s}
+.copy-all-btn:hover{background:rgba(255,255,255,.06);color:var(--text)}
+.result-rows{display:flex;flex-direction:column}
+.result-row{display:flex;align-items:stretch;border-bottom:1px solid var(--border);font-size:.8125rem;font-family:'SF Mono',Menlo,Monaco,monospace;transition:background .1s}
+.result-row:last-child{border-bottom:none}
+.result-row:hover{background:rgba(255,255,255,.02)}
+.row-key{padding:8px 12px;min-width:200px;font-weight:600;display:flex;align-items:center;border-right:1px solid var(--border);word-break:break-all}
+.row-value{padding:8px 12px;flex:1;word-break:break-all;white-space:pre-wrap;display:flex;align-items:center}
+.row-actions{display:flex;align-items:center;padding:0 8px;gap:2px}
+.row-copy-btn{width:28px;height:28px;border-radius:4px;display:flex;align-items:center;justify-content:center;color:var(--muted);transition:all .15s}
+.row-copy-btn:hover{background:rgba(255,255,255,.08);color:var(--text)}
+.row-copy-btn svg{width:14px;height:14px}
+
+/* Diff display */
+.diff-values{flex:1;display:flex;flex-direction:column;gap:4px;padding:8px 12px}
+.diff-line{display:flex;align-items:baseline;gap:8px;word-break:break-all;white-space:pre-wrap}
+.diff-label{font-size:.6875rem;font-weight:600;padding:1px 5px;border-radius:3px;flex-shrink:0}
+.diff-label.left{background:var(--red-bg);color:var(--red)}
+.diff-label.right{background:var(--green-bg);color:var(--green)}
+
+/* Only left / only right color strips */
+.section-only-left .row-key{color:var(--red)}
+.section-only-right .row-key{color:var(--orange)}
+.section-diff .row-key{color:var(--accent)}
+
+/* Empty state */
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;color:var(--muted);text-align:center;gap:8px}
+.empty-state svg{width:40px;height:40px;margin-bottom:8px;opacity:.4}
+.empty-state p{font-size:.875rem}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:#333;color:#fff;padding:8px 18px;border-radius:var(--radius);font-size:.8125rem;opacity:0;transition:all .25s ease;pointer-events:none;z-index:999}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* Responsive */
+@media(max-width:768px){
+  .editors{grid-template-columns:1fr;gap:12px}
+  .swap-col{padding:0;justify-content:center}
+  .swap-btn{margin-top:0;transform:rotate(90deg)}
+  .row-key{min-width:120px}
+  .header{padding:16px}
+  .main{padding:16px}
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1><span>.env</span> Diff</h1>
+  <div class="header-actions">
+    <button class="btn btn-ghost" onclick="loadExample()" title="Load example .env">Load Example</button>
+    <button class="btn btn-ghost" onclick="clearAll()" title="Clear all">Clear</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="editors">
+    <div class="editor-panel">
+      <div class="editor-label">
+        <input type="text" id="leftName" value="Left (.env)" placeholder="Name it…">
+        <span class="key-count" id="leftCount"></span>
+      </div>
+      <textarea id="leftInput" placeholder="Paste left .env content here…&#10;&#10;Example:&#10;DATABASE_URL=postgres://localhost:5432/db&#10;API_KEY=sk-abc123&#10;DEBUG=true"></textarea>
+    </div>
+    <div class="swap-col">
+      <button class="swap-btn" onclick="swapPanels()" title="Swap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16l-4-4 4-4"/><path d="M17 8l4 4-4 4"/><line x1="3" y1="12" x2="21" y2="12"/></svg>
+      </button>
+    </div>
+    <div class="editor-panel">
+      <div class="editor-label">
+        <input type="text" id="rightName" value="Right (.env)" placeholder="Name it…">
+        <span class="key-count" id="rightCount"></span>
+      </div>
+      <textarea id="rightInput" placeholder="Paste right .env content here…&#10;&#10;Example:&#10;DATABASE_URL=postgres://prod:5432/db&#10;SECRET_KEY=super-secret&#10;DEBUG=false"></textarea>
+    </div>
+  </div>
+
+  <div class="stats-bar" id="statsBar" style="display:none">
+    <div class="stat"><span class="dot blue"></span><span id="statTotal"></span></div>
+    <div class="stat"><span class="dot green"></span><span id="statSame"></span></div>
+    <div class="stat"><span class="dot red"></span><span id="statOnlyLeft"></span></div>
+    <div class="stat"><span class="dot orange"></span><span id="statOnlyRight"></span></div>
+    <div class="stat"><span class="dot" style="background:var(--accent)"></span><span id="statDiff"></span></div>
+    <div style="flex:1"></div>
+    <div class="filters" id="filters">
+      <button class="filter-btn active" data-filter="all" onclick="setFilter('all')">All</button>
+      <button class="filter-btn" data-filter="only-left" onclick="setFilter('only-left')">Only Left</button>
+      <button class="filter-btn" data-filter="only-right" onclick="setFilter('only-right')">Only Right</button>
+      <button class="filter-btn" data-filter="diff" onclick="setFilter('diff')">Different</button>
+      <button class="filter-btn" data-filter="same" onclick="setFilter('same')">Same</button>
+    </div>
+  </div>
+
+  <div class="results" id="results">
+    <div class="empty-state" id="emptyState">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+      <p>Start comparing by pasting two .env files</p>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const leftInput = document.getElementById('leftInput');
+const rightInput = document.getElementById('rightInput');
+const leftName = document.getElementById('leftName');
+const rightName = document.getElementById('rightName');
+const resultsEl = document.getElementById('results');
+const emptyState = document.getElementById('emptyState');
+const statsBar = document.getElementById('statsBar');
+
+let currentFilter = 'all';
+let debounceTimer = null;
+
+// Parse .env content
+function parseEnv(text) {
+  const entries = new Map();
+  const lines = text.split('\n');
+  let i = 0;
+  while (i < lines.length) {
+    let line = lines[i].trim();
+    i++;
+    // Skip empty lines and comments
+    if (!line || line.startsWith('#')) continue;
+    // Find the first = sign
+    const eqIndex = line.indexOf('=');
+    if (eqIndex === -1) continue;
+    const key = line.substring(0, eqIndex).trim();
+    if (!key) continue;
+    let value = line.substring(eqIndex + 1);
+    // Handle quoted values
+    const trimVal = value.trim();
+    if ((trimVal.startsWith('"') || trimVal.startsWith("'")) && !trimVal.endsWith(trimVal[0].toString()) || (trimVal.startsWith('"') || trimVal.startsWith("'")) && trimVal.length === 1) {
+      // Possibly multiline quoted value
+      const quote = trimVal[0];
+      let fullValue = value;
+      while (i < lines.length) {
+        fullValue += '\n' + lines[i];
+        if (lines[i].trimEnd().endsWith(quote)) {
+          i++;
+          break;
+        }
+        i++;
+      }
+      value = fullValue;
+    }
+    // Strip surrounding quotes
+    value = value.trim();
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+      value = value.slice(1, -1);
+    }
+    entries.set(key, value);
+  }
+  return entries;
+}
+
+// Compare two parsed envs
+function compare(leftMap, rightMap) {
+  const onlyLeft = [];
+  const onlyRight = [];
+  const diff = [];
+  const same = [];
+
+  for (const [key, val] of leftMap) {
+    if (!rightMap.has(key)) {
+      onlyLeft.push({ key, value: val });
+    } else if (rightMap.get(key) !== val) {
+      diff.push({ key, leftValue: val, rightValue: rightMap.get(key) });
+    } else {
+      same.push({ key, value: val });
+    }
+  }
+  for (const [key, val] of rightMap) {
+    if (!leftMap.has(key)) {
+      onlyRight.push({ key, value: val });
+    }
+  }
+  return { onlyLeft, onlyRight, diff, same };
+}
+
+// Clipboard icon SVG
+const clipSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>';
+const checkSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+function copyText(text, btn) {
+  navigator.clipboard.writeText(text).then(() => {
+    if (btn) {
+      const orig = btn.innerHTML;
+      btn.innerHTML = checkSvg;
+      setTimeout(() => btn.innerHTML = orig, 1200);
+    }
+    showToast('Copied!');
+  });
+}
+
+function escapeHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function buildSection(title, badgeClass, items, type) {
+  if (items.length === 0) return '';
+  const sectionClass = type === 'only-left' ? 'section-only-left' : type === 'only-right' ? 'section-only-right' : type === 'diff' ? 'section-diff' : '';
+  const visibleClass = (currentFilter === 'all' || currentFilter === type) ? '' : ' style="display:none"';
+  let copyAllText = '';
+  let rows = '';
+
+  if (type === 'only-left' || type === 'only-right' || type === 'same') {
+    copyAllText = items.map(i => `${i.key}=${i.value}`).join('\n');
+    for (const item of items) {
+      const line = `${item.key}=${item.value}`;
+      rows += `<div class="result-row">
+        <div class="row-key">${escapeHtml(item.key)}</div>
+        <div class="row-value">${escapeHtml(item.value)}</div>
+        <div class="row-actions">
+          <button class="row-copy-btn" title="Copy line" onclick="copyText('${escapeAttr(line)}', this)">${clipSvg}</button>
+        </div>
+      </div>`;
+    }
+  } else {
+    // diff
+    copyAllText = items.map(i => `${i.key}=${i.leftValue}`).join('\n');
+    const lName = escapeHtml(leftName.value || 'Left');
+    const rName = escapeHtml(rightName.value || 'Right');
+    for (const item of items) {
+      const leftLine = `${item.key}=${item.leftValue}`;
+      const rightLine = `${item.key}=${item.rightValue}`;
+      rows += `<div class="result-row">
+        <div class="row-key">${escapeHtml(item.key)}</div>
+        <div class="diff-values">
+          <div class="diff-line"><span class="diff-label left">${lName}</span> ${escapeHtml(item.leftValue)}</div>
+          <div class="diff-line"><span class="diff-label right">${rName}</span> ${escapeHtml(item.rightValue)}</div>
+        </div>
+        <div class="row-actions">
+          <button class="row-copy-btn" title="Copy left value" onclick="copyText('${escapeAttr(leftLine)}', this)">${clipSvg}</button>
+        </div>
+      </div>`;
+    }
+  }
+
+  return `<div class="result-section ${sectionClass}" data-type="${type}"${visibleClass}>
+    <div class="result-header">
+      <div>${escapeHtml(title)} <span class="badge ${badgeClass}">${items.length}</span></div>
+      <button class="copy-all-btn" onclick="copyText(\`${escapeAttr(copyAllText)}\`, this)">${clipSvg} Copy All</button>
+    </div>
+    <div class="result-rows">${rows}</div>
+  </div>`;
+}
+
+function escapeAttr(str) {
+  return str.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/`/g, '\\`').replace(/\$/g, '\\$').replace(/\n/g, '\\n');
+}
+
+function render() {
+  const leftText = leftInput.value;
+  const rightText = rightInput.value;
+  const leftMap = parseEnv(leftText);
+  const rightMap = parseEnv(rightText);
+
+  document.getElementById('leftCount').textContent = leftMap.size ? `${leftMap.size} key` : '';
+  document.getElementById('rightCount').textContent = rightMap.size ? `${rightMap.size} key` : '';
+
+  if (leftMap.size === 0 && rightMap.size === 0) {
+    emptyState.style.display = '';
+    statsBar.style.display = 'none';
+    resultsEl.innerHTML = '';
+    resultsEl.appendChild(emptyState);
+    return;
+  }
+
+  const { onlyLeft, onlyRight, diff, same } = compare(leftMap, rightMap);
+  const totalKeys = new Set([...leftMap.keys(), ...rightMap.keys()]).size;
+
+  // Stats
+  statsBar.style.display = '';
+  document.getElementById('statTotal').textContent = `Total: ${totalKeys}`;
+  document.getElementById('statSame').textContent = `Same: ${same.length}`;
+  document.getElementById('statOnlyLeft').textContent = `Only Left: ${onlyLeft.length}`;
+  document.getElementById('statOnlyRight').textContent = `Only Right: ${onlyRight.length}`;
+  document.getElementById('statDiff').textContent = `Different: ${diff.length}`;
+
+  const lName = leftName.value || 'Left';
+  const rName = rightName.value || 'Right';
+
+  let html = '';
+  html += buildSection(`Only ${lName}`, 'badge-red', onlyLeft, 'only-left');
+  html += buildSection(`Only ${rName}`, 'badge-orange', onlyRight, 'only-right');
+  html += buildSection('Different Values', 'badge-orange', diff, 'diff');
+  html += buildSection('Same Values', 'badge-green', same, 'same');
+
+  if (!html) {
+    html = '<div class="empty-state"><p>Nothing found to compare.</p></div>';
+  }
+
+  resultsEl.innerHTML = html;
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.filter === f);
+  });
+  document.querySelectorAll('.result-section').forEach(s => {
+    s.style.display = (f === 'all' || s.dataset.type === f) ? '' : 'none';
+  });
+}
+
+function swapPanels() {
+  const tmpText = leftInput.value;
+  leftInput.value = rightInput.value;
+  rightInput.value = tmpText;
+  const tmpName = leftName.value;
+  leftName.value = rightName.value;
+  rightName.value = tmpName;
+  render();
+}
+
+function clearAll() {
+  leftInput.value = '';
+  rightInput.value = '';
+  render();
+}
+
+function loadExample() {
+  leftInput.value = `# Database
+DATABASE_URL=postgres://localhost:5432/myapp_dev
+DATABASE_POOL_SIZE=5
+
+# API Keys
+API_KEY=sk-dev-abc123
+STRIPE_SECRET=sk_test_12345
+
+# App Config
+DEBUG=true
+LOG_LEVEL=debug
+APP_NAME="My App"
+PORT=3000
+
+# Feature Flags
+ENABLE_NOTIFICATIONS=true
+ENABLE_CACHE=false`;
+
+  rightInput.value = `# Database
+DATABASE_URL=postgres://prod-server:5432/myapp_prod
+DATABASE_POOL_SIZE=20
+
+# API Keys
+API_KEY=sk-prod-xyz789
+STRIPE_SECRET=sk_live_67890
+SENTRY_DSN=https://abc@sentry.io/123
+
+# App Config
+DEBUG=false
+LOG_LEVEL=error
+APP_NAME="My App"
+PORT=8080
+
+# Feature Flags
+ENABLE_CACHE=true
+NEW_FEATURE_FLAG=true`;
+
+  render();
+}
+
+// Debounced live comparison
+function debouncedRender() {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(render, 150);
+}
+
+leftInput.addEventListener('input', debouncedRender);
+rightInput.addEventListener('input', debouncedRender);
+leftName.addEventListener('input', debouncedRender);
+rightName.addEventListener('input', debouncedRender);
+</script>
+</body>
+</html>
